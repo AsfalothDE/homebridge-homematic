@@ -47,7 +47,7 @@ HomeMaticHomeKitThermalControlService.prototype.createDeviceService = function (
   this.targetMode = this.thermostat.getCharacteristic(Characteristic.TargetHeatingCoolingState)
     .on('get', function (callback) {
       this.query('SET_TEMPERATURE', function (value) {
-        if (value === 4.5) {
+        if (value <= 10) {
           if (callback) callback(null, 0)
         } else {
           if (callback) callback(null, 1)
@@ -211,14 +211,14 @@ HomeMaticHomeKitThermalControlService.prototype.processChange = function (dp, ne
   }
   if (this.isDataPointEvent(dp, 'SET_TEMPERATURE')) {
     this.log.debug('[TCS] set targetTemperature to %s', newValue)
-    if (parseFloat(newValue) === 4.5) {
+    if (parseFloat(newValue) <= 10) {
       this.targetMode.updateValue(0, null)
       this.currentmode.updateValue(0, null)
     } else {
       this.targetMode.updateValue(1, null)
       this.currentmode.updateValue(1, null)
     }
-    this.targetTemperatureCharacteristic.updateValue(parseFloat(newValue), null)
+    this.targetTemperatureCharacteristic.updateValue(parseFloat(newValue) <= 10 ? 10 : parseFloat(newValue), null)
   }
 
   if (this.currentTemperature > -255) {

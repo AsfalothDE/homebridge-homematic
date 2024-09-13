@@ -52,14 +52,14 @@ HomeMaticHomeKitMotionDetectorService.prototype.createDeviceService = function (
   this.lastActivation = this.getPersistentState('lastActivation', undefined)
   if ((this.lastActivation === undefined) && (this.loggingService !== undefined)) {
     this.lastActivation = moment().unix() - this.loggingService.getInitialTime()
-    this.setPersistentState('lastActivation', this.lastActivation)
+    this.setPersistentState('lastActivation', !isNaN(this.lastActivation) ? this.lastActivation : 0)
   }
 
   this.CharacteristicLastActivation = sensor.getCharacteristic(eve.Characteristic.LastActivation)
     .on('get', function (callback) {
       callback(null, this.lastActivation)
     }.bind(this))
-  this.CharacteristicLastActivation.setValue(this.lastActivation)
+  this.CharacteristicLastActivation.setValue(!isNaN(this.lastActivation) ? this.lastActivation : 0)
 
   this.platform.registerAdressForEventProcessingAtAccessory(this.adress + '.BRIGHTNESS', this, function (newValue) {
     that.cbright.updateValue(newValue, null) // calculation lux from HM Values is done in HomeKitGenericService.js via ... Math.pow(10, (value/51))
@@ -72,8 +72,8 @@ HomeMaticHomeKitMotionDetectorService.prototype.createDeviceService = function (
       if (that.loggingService !== undefined) {
         let firstLog = that.loggingService.getInitialTime()
         that.lastActivation = moment().unix() - firstLog
-        that.CharacteristicLastActivation.updateValue(that.lastActivation, null)
-        that.setPersistentState('lastActivation', that.lastActivation)
+        that.CharacteristicLastActivation.updateValue(!isNaN(that.lastActivation) ? that.lastActivation : 0, null)
+        that.setPersistentState('lastActivation', !isNaN(that.lastActivation) ? that.lastActivation : 0)
       }
     }
   })

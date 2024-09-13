@@ -166,25 +166,27 @@ HomeMaticHomeKitThermostatService.prototype.shutdown = function () {
 HomeMaticHomeKitThermostatService.prototype.datapointEvent = function (dp, newValue) {
   let self = this
   this.log.debug('[LTS] datapointEvent %s (%s)', dp, newValue)
+  let floatedValue = parseFloat(newValue)
   if (dp === '1.TEMPERATURE') {
     self.addLogEntry({
-      currentTemp: parseFloat(newValue)
+      currentTemp: floatedValue
     })
-    this.currentTempCharacteristic.updateValue(parseFloat(newValue), null)
+    this.currentTempCharacteristic.updateValue(floatedValue, null)
   }
 
   if (dp === '1.HUMIDITY') {
     self.addLogEntry({
-      currentTemp: parseFloat(newValue)
+      currentTemp: floatedValue
     })
-    self.currentHumidityCharacteristic.updateValue(parseFloat(newValue), null)
+    self.currentHumidityCharacteristic.updateValue(floatedValue, null)
   }
 
   if (dp === '2.SETPOINT') {
+    floatedValue = floatedValue <= 10 ? 10 : floatedValue
     self.addLogEntry({
-      setTemp: parseFloat(newValue)
+      setTemp: floatedValue
     })
-    self.TargetTemperatureCharacteristic.updateValue(parseFloat(newValue), null)
+    self.TargetTemperatureCharacteristic.updateValue(floatedValue, null)
   }
 }
 
