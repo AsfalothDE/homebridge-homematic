@@ -1,8 +1,7 @@
 'use strict'
-var uuid, Service, StreamController
+var uuid
 
 var crypto = require('crypto')
-var ip = require('ip')
 var spawn = require('child_process').spawn
 
 module.exports = {
@@ -11,8 +10,6 @@ module.exports = {
 
 function FFMPEG (hap, cameraConfig, log) {
   uuid = hap.uuid
-  Service = hap.Service
-  StreamController = hap.StreamController
   this.log = log
 
   var ffmpegOpt = cameraConfig.videoConfig
@@ -99,7 +96,7 @@ function FFMPEG (hap, cameraConfig, log) {
     }
   }
 
-  let options = {
+  this.streamingOptions = {
     proxy: false, // Requires RTP/RTCP MUX Proxy
     srtp: true, // Supports SRTP AES_CM_128_HMAC_SHA1_80 encryption
     video: {
@@ -122,9 +119,7 @@ function FFMPEG (hap, cameraConfig, log) {
       ]
     }
   }
-
-  this.createCameraControlService()
-  this._createStreamControllers(numberOfStreams, options)
+  this.cameraStreamCount = numberOfStreams
 }
 
 FFMPEG.prototype.handleCloseConnection = function (connectionID) {
@@ -208,28 +203,24 @@ FFMPEG.prototype.prepareStream = function (request, callback) {
     sessionInfo['audio_ssrc'] = ssrc
   }
 
-  let currentAddress = ip.address()
-  var addressResp = {
-    address: currentAddress
-  }
+  this.pendingSessions[this.sessionIdentifier(sessionID)] = sessionInfo
 
-  if (ip.isV4Format(currentAddress)) {
-    addressResp['type'] = 'v4'
-  } else {
-    addressResp['type'] = 'v6'
-  }
-
-  response['address'] = addressResp
-  this.pendingSessions[uuid.unparse(sessionID)] = sessionInfo
-
-  callback(response)
+  callback(null, response)
 }
 
-FFMPEG.prototype.handleStreamRequest = function (request) {
+FFMPEG.prototype.sessionIdentifier = function (sessionID) {
+  if (typeof sessionID === 'string') {
+    return sessionID
+  }
+
+  return uuid.unparse(sessionID)
+}
+
+FFMPEG.prototype.handleStreamRequest = function (request, callback) {
   var sessionID = request['sessionID']
   var requestType = request['type']
   if (sessionID) {
-    let sessionIdentifier = uuid.unparse(sessionID)
+    let sessionIdentifier = this.sessionIdentifier(sessionID)
 
     if (requestType === 'start') {
       var sessionInfo = this.pendingSessions[sessionIdentifier]
@@ -345,28 +336,8 @@ FFMPEG.prototype.handleStreamRequest = function (request) {
       delete this.ongoingSessions[sessionIdentifier]
     }
   }
-}
 
-FFMPEG.prototype.createCameraControlService = function () {
-  var controlService = new Service.CameraControl()
-
-  this.services.push(controlService)
-
-  if (this.audio) {
-    var microphoneService = new Service.Microphone()
-    this.services.push(microphoneService)
-  }
-}
-
-// Private
-
-FFMPEG.prototype._createStreamControllers = function (maxStreams, options) {
-  let self = this
-
-  for (var i = 0; i < maxStreams; i++) {
-    var streamController = new StreamController(i, options, self)
-
-    self.services.push(streamController.service)
-    self.streamControllers.push(streamController)
+  if (callback !== undefined) {
+    callback()
   }
 }

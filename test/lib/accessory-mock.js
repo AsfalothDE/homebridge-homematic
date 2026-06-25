@@ -1,6 +1,9 @@
 var Service = require('./service-mock').Service
 
-function Accessory () {
+function Accessory (displayName, uuid, category) {
+  this.displayName = displayName
+  this.UUID = uuid
+  this.category = category
   this.services = []
   this.addService(Service.AccessoryInformation)
 }
@@ -31,6 +34,17 @@ Accessory.prototype.getService = function (name) {
 
     if (typeof name === 'string' && (service.displayName === name || service.name === name || service.subtype === name)) { return service } else if (typeof name === 'function' && ((service instanceof name) || (name.UUID === service.UUID))) { return service }
   }
+}
+
+Accessory.prototype.configureController = function (controller) {
+  this.controller = controller
+}
+
+Accessory.prototype.configureCameraSource = function (cameraSource) {
+  this.cameraSource = cameraSource
+}
+
+Accessory.prototype.on = function () {
 }
 
 module.exports = {

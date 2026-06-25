@@ -3,6 +3,7 @@
   "version": "0.2.226",
   "description": "Homematic plugin for homebridge: https://github.com/nfarina/homebridge",
   "license": "ISC",
+  "main": "index.js",
   "keywords": [
     "homebridge-plugin"
   ],
@@ -11,8 +12,8 @@
     "url": "git://github.com/thkl/homebridge-homematic.git"
   },
   "engines": {
-    "node": ">=4.5.0",
-    "homebridge": ">=0.2.0"
+    "node": "^22 || ^24",
+    "homebridge": ">=2.0.0"
   },
   "dependencies": {
     "binrpc": "latest",

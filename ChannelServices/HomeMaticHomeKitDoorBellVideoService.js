@@ -25,6 +25,7 @@ HomeMaticHomeKitDoorBellVideoService.prototype.setup = function () {
   this.delayOnSet = 500
   var UUIDGen = this.platform.homebridge.hap.uuid
   var Accessory = this.platform.homebridge.platformAccessory
+  var DoorbellController = this.platform.homebridge.hap.DoorbellController
   var Service = this.platform.homebridge.hap.Service
   var Characteristic = this.platform.homebridge.hap.Characteristic
   var camera = this.getClazzConfigValue('camera', undefined)
@@ -90,9 +91,23 @@ HomeMaticHomeKitDoorBellVideoService.prototype.setup = function () {
 
   // var uuid = UUIDGen.generate(this.name)
   this.cameraSource = new FFMPEG(this.platform.homebridge.hap, camera, this.log)
-  doorbellAccessory.configureCameraSource(this.cameraSource)
   doorbellAccessory.addService(doorbellService)
   doorbellService.eventEnabled = true
+
+  if (DoorbellController !== undefined) {
+    this.cameraController = new DoorbellController({
+      cameraStreamCount: this.cameraSource.cameraStreamCount,
+      delegate: this.cameraSource,
+      streamingOptions: this.cameraSource.streamingOptions,
+      externalDoorbellService: doorbellService
+    })
+    doorbellAccessory.configureController(this.cameraController)
+  } else if (typeof doorbellAccessory.configureCameraSource === 'function') {
+    doorbellAccessory.configureCameraSource(this.cameraSource)
+  } else {
+    this.log.error('Cannot initialize doorbell camera: no supported Homebridge camera API found')
+    return
+  }
 
   // Register Key Event to trigger the bell
   if (this.adrKey !== undefined) {
@@ -146,7 +161,14 @@ HomeMaticHomeKitDoorBellVideoService.prototype.setup = function () {
     this.log.warn('No address found for a lock. So there will be ne Unlock Door Button')
   }
 
-  this.platform.api.publishCameraAccessories(this.name, [doorbellAccessory])
+  if (this.platform.api && typeof this.platform.api.publishExternalAccessories === 'function') {
+    this.platform.api.publishExternalAccessories(this.platform.pluginName, [doorbellAccessory])
+  } else if (this.platform.api && typeof this.platform.api.publishCameraAccessories === 'function') {
+    this.platform.api.publishCameraAccessories(this.name, [doorbellAccessory])
+  } else {
+    this.log.error('Cannot publish doorbell camera: no supported Homebridge external accessory API found')
+    return
+  }
 
   // add optional pir
   if (pir !== undefined) {
@@ -214,7 +236,11 @@ HomeMaticHomeKitDoorBellVideoService.prototype.channelDatapointEvent = function 
   if (chdp === this.adrKey) {
     if (((this.stdKey !== undefined) && (newValue === this.stdKey)) || (this.stdKey === undefined)) {
       this.log.debug('Palimm Palimm at %s', this.name)
-      this.dingdongevent.setValue(0)
+      if (this.cameraController && typeof this.cameraController.ringDoorbell === 'function') {
+        this.cameraController.ringDoorbell()
+      } else {
+        this.dingdongevent.setValue(0)
+      }
     }
   }
 

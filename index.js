@@ -13,17 +13,26 @@ const path = require('path')
 const fs = require('fs')
 var uuid
 // var localCache
-let localPath
 let Service, Characteristic
 let _homebridge
+const PLUGIN_NAME = 'homebridge-homematic'
+const PLATFORM_NAME = 'HomeMatic'
 var isInTest = typeof global.it === 'function'
 
-module.exports = function (homebridge) {
-  _homebridge = homebridge
-  uuid = homebridge.hap.uuid
-  Service = homebridge.hap.Service
-  Characteristic = homebridge.hap.Characteristic
-  homebridge.registerPlatform('homebridge-homematic', 'HomeMatic', HomeMaticPlatform)
+module.exports = function (api) {
+  _homebridge = api
+  uuid = api.hap.uuid
+  Service = api.hap.Service
+  Characteristic = api.hap.Characteristic
+  api.registerPlatform(PLUGIN_NAME, PLATFORM_NAME, HomeMaticPlatform)
+}
+
+function getStoragePath (homebridge) {
+  if (homebridge.user && typeof homebridge.user.storagePath === 'function') {
+    return homebridge.user.storagePath()
+  }
+
+  return path.join(process.env.HOME || process.cwd(), '.homebridge')
 }
 
 function HomeMaticPlatform (log, config, api) {
@@ -31,9 +40,11 @@ function HomeMaticPlatform (log, config, api) {
   this.log = log
   this.uuid = uuid
   this.homebridge = _homebridge
+  this.pluginName = PLUGIN_NAME
+  this.platformName = PLATFORM_NAME
   this.config = config
-  this.localCache = path.join(_homebridge.user.storagePath(), 'ccu.json')
-  this.localPath = _homebridge.user.storagePath()
+  this.localPath = getStoragePath(_homebridge)
+  this.localCache = path.join(this.localPath, 'ccu.json')
   this.localHomematicConfig = path.join(this.localPath, 'homematic_config.json')
   if (this.config.instname !== undefined) {
     this.localHomematicConfig = path.join(this.localPath, 'homematic_' + this.config.instname + '_config.json')
@@ -127,46 +138,49 @@ function HomeMaticPlatform (log, config, api) {
       this.xmlrpchmip.init()
     }
 
-    const that = this
-    process.on('SIGINT', () => {
-      if (that.xmlrpc.stopping) {
-        return
-      }
-      that.xmlrpc.stopping = true
-      that.xmlrpc.stop()
-      if (that.xmlrpcwired !== undefined) {
-        that.xmlrpcwired.stop()
-      }
-      if (that.xmlrpchmip !== undefined) {
-        that.xmlrpchmip.stop()
-      }
+    if (this.api && typeof this.api.on === 'function') {
+      this.api.on('shutdown', () => {
+        that.stopXmlRpcServers()
+      })
+    } else {
+      process.once('SIGINT', () => {
+        that.stopXmlRpcServers()
+        setTimeout(() => process.exit(0), 2000)
+      })
 
-      if (that.virtual_xmlrpc !== undefined) {
-        that.virtual_xmlrpc.stop()
-      }
-
-      setTimeout(process.exit(0), 2000)
-    })
-
-    process.on('SIGTERM', () => {
-      if (that.xmlrpc.stopping) {
-        return
-      }
-      that.xmlrpc.stopping = true
-      that.xmlrpc.stop()
-      if (that.xmlrpcwired !== undefined) {
-        that.xmlrpcwired.stop()
-      }
-      if (that.xmlrpchmip !== undefined) {
-        that.xmlrpchmip.stop()
-      }
-      setTimeout(process.exit(0), 2000)
-    })
+      process.once('SIGTERM', () => {
+        that.stopXmlRpcServers()
+        setTimeout(() => process.exit(0), 2000)
+      })
+    }
   } else {
     // init the testdriver rpcInit
     this.xmlrpc = new HomeMaticRPCTestDriver(this.log, '127.0.0.1', 0, 0, this)
     this.xmlrpc.init()
   } // End init rpc stuff
+}
+
+HomeMaticPlatform.prototype.stopXmlRpcServers = function () {
+  if ((this.xmlrpc !== undefined) && this.xmlrpc.stopping) {
+    return
+  }
+
+  if (this.xmlrpc !== undefined) {
+    this.xmlrpc.stopping = true
+    this.xmlrpc.stop()
+  }
+
+  if (this.xmlrpcwired !== undefined) {
+    this.xmlrpcwired.stop()
+  }
+
+  if (this.xmlrpchmip !== undefined) {
+    this.xmlrpchmip.stop()
+  }
+
+  if (this.virtual_xmlrpc !== undefined) {
+    this.virtual_xmlrpc.stop()
+  }
 }
 
 HomeMaticPlatform.prototype.mergeConfig = function (callback) {
@@ -209,7 +223,7 @@ HomeMaticPlatform.prototype.accessories = function (callback) {
   this.log.debug('[Core] Fetching Homematic devices...')
   const internalconfig = this.internalConfig()
   const serviceclassLoader = new HomeMaticServiceClassLoader(this.log)
-  serviceclassLoader.localPath = localPath
+  serviceclassLoader.localPath = this.localPath
   serviceclassLoader.init(this.config.services)
 
   var json
