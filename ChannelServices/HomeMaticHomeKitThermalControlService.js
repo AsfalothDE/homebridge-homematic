@@ -31,9 +31,7 @@ HomeMaticHomeKitThermalControlService.prototype.createDeviceService = function (
   this.currentmode = this.thermostat.getCharacteristic(Characteristic.CurrentHeatingCoolingState)
     .on('get', function (callback) {
       this.query('SET_TEMPERATURE', function (value) {
-        if (value === 4.5) {
-          that.getCurrentStateCharacteristic('TMODE').setValue(1, null)
-          that.getCurrentStateCharacteristic('MODE').setValue(1, null)
+        if (parseFloat(value) === 4.5) {
           if (callback) callback(null, 0)
         } else {
           if (callback) callback(null, 1)
@@ -47,7 +45,7 @@ HomeMaticHomeKitThermalControlService.prototype.createDeviceService = function (
   this.targetMode = this.thermostat.getCharacteristic(Characteristic.TargetHeatingCoolingState)
     .on('get', function (callback) {
       this.query('SET_TEMPERATURE', function (value) {
-        if (value <= 10) {
+        if (parseFloat(value) === 4.5) {
           if (callback) callback(null, 0)
         } else {
           if (callback) callback(null, 1)
@@ -100,19 +98,15 @@ HomeMaticHomeKitThermalControlService.prototype.createDeviceService = function (
   }
 
   this.targetTemperatureCharacteristic = this.thermostat.getCharacteristic(Characteristic.TargetTemperature)
+    // 4.5 is Homematic OFF; regular setpoints start at 5 degrees.
+    .setProps({ minValue: 5 })
     .on('get', function (callback) {
       this.query('SET_TEMPERATURE', function (value) {
-        if (value === 4.5) {
-          that.getCurrentStateCharacteristic('TMODE').setValue(0, null)
-          that.getCurrentStateCharacteristic('MODE').setValue(0, null)
-        } else {
-          that.getCurrentStateCharacteristic('TMODE').setValue(1, null)
-          that.getCurrentStateCharacteristic('MODE').setValue(1, null)
-        }
-
-        if (value < 10) {
-          value = 10
-        }
+        value = parseFloat(value)
+        var mode = value === 4.5 ? 0 : 1
+        that.targetMode.updateValue(mode, null)
+        that.currentmode.updateValue(mode, null)
+        value = Math.max(5, value)
         if (callback) callback(null, parseFloat(value))
       })
 
@@ -211,14 +205,14 @@ HomeMaticHomeKitThermalControlService.prototype.processChange = function (dp, ne
   }
   if (this.isDataPointEvent(dp, 'SET_TEMPERATURE')) {
     this.log.debug('[TCS] set targetTemperature to %s', newValue)
-    if (parseFloat(newValue) <= 10) {
+    if (parseFloat(newValue) === 4.5) {
       this.targetMode.updateValue(0, null)
       this.currentmode.updateValue(0, null)
     } else {
       this.targetMode.updateValue(1, null)
       this.currentmode.updateValue(1, null)
     }
-    this.targetTemperatureCharacteristic.updateValue(parseFloat(newValue) <= 10 ? 10 : parseFloat(newValue), null)
+    this.targetTemperatureCharacteristic.updateValue(Math.max(5, parseFloat(newValue)), null)
   }
 
   if (this.currentTemperature > -255) {

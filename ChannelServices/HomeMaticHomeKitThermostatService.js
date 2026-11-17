@@ -23,7 +23,6 @@ HomeMaticHomeKitThermostatService.prototype.createDeviceService = function (Serv
     .on('get', function (callback) {
       self.query('2.SETPOINT', function (value) {
         if (value < 6.0) {
-          self.getCurrentStateCharacteristic('MODE').setValue(1, null)
           if (callback) callback(null, 0)
         } else {
           if (callback) callback(null, 1)
@@ -63,6 +62,8 @@ HomeMaticHomeKitThermostatService.prototype.createDeviceService = function (Serv
     minStep: 1
   })
 
+  self.setCurrentStateCharacteristic('TMODE', targetMode)
+
   self.currentTempCharacteristic = thermo.getCharacteristic(Characteristic.CurrentTemperature)
     .setProps({
       minValue: -100
@@ -98,12 +99,7 @@ HomeMaticHomeKitThermostatService.prototype.createDeviceService = function (Serv
     })
     .on('get', function (callback) {
       self.query('2.SETPOINT', function (value) {
-        if (value < 6) {
-          value = 6
-        }
-        if (value > 30) {
-          value = 30.5
-        }
+        value = homeKitSetpoint(parseFloat(value))
         self.addLogEntry({
           setTemp: parseFloat(value)
         })
@@ -176,18 +172,26 @@ HomeMaticHomeKitThermostatService.prototype.datapointEvent = function (dp, newVa
 
   if (dp === '1.HUMIDITY') {
     self.addLogEntry({
-      currentTemp: floatedValue
+      humidity: floatedValue
     })
     self.currentHumidityCharacteristic.updateValue(floatedValue, null)
   }
 
   if (dp === '2.SETPOINT') {
-    floatedValue = floatedValue <= 10 ? 10 : floatedValue
+    var mode = floatedValue < 6 ? 0 : 1
+    self.getCurrentStateCharacteristic('MODE').updateValue(mode, null)
+    self.getCurrentStateCharacteristic('TMODE').updateValue(mode, null)
+    floatedValue = homeKitSetpoint(floatedValue)
     self.addLogEntry({
       setTemp: floatedValue
     })
     self.TargetTemperatureCharacteristic.updateValue(floatedValue, null)
   }
+}
+
+// Legacy thermostats encode OFF below 6 and ON above 30 degrees.
+function homeKitSetpoint (value) {
+  return value < 6 ? 6 : (value > 30 ? 30.5 : value)
 }
 
 module.exports = HomeMaticHomeKitThermostatService
