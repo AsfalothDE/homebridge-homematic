@@ -1,0 +1,34 @@
+services:
+  homebridge:
+    build:
+      context: .
+      dockerfile: docker/homebridge/Dockerfile
+      args:
+        HOMEBRIDGE_IMAGE: ${HOMEBRIDGE_IMAGE:-homebridge/homebridge:latest}
+    image: homebridge-homematic-dev:latest
+    container_name: homebridge-homematic-dev
+    restart: unless-stopped
+    ports:
+      - "${HOMEBRIDGE_UI_PORT:-8581}:8581/tcp"
+      - "${HOMEBRIDGE_PORT:-51826}:51826/tcp"
+      - "9090-9199:9090-9199/tcp"
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      HOMEBRIDGE_NAME: ${HOMEBRIDGE_NAME:-Homebridge Homematic Dev}
+      HOMEBRIDGE_USERNAME: ${HOMEBRIDGE_USERNAME:-0E:3D:4F:12:34:56}
+      HOMEBRIDGE_PIN: ${HOMEBRIDGE_PIN:-031-45-154}
+      HOMEBRIDGE_PORT: ${HOMEBRIDGE_PORT:-51826}
+      HOMEBRIDGE_UI_PORT: ${HOMEBRIDGE_UI_PORT:-8581}
+      HOMEBRIDGE_CONFIG_UI: ${HOMEBRIDGE_CONFIG_UI:-1}
+      HOMEBRIDGE_DIR: /var/lib/homebridge
+      UIX_CUSTOM_PLUGIN_PATH: /var/lib/homebridge/node_modules
+      HOMEMATIC_NAME: ${HOMEMATIC_NAME:-HomeMatic CCU}
+      HOMEMATIC_CCU_IP: ${HOMEMATIC_CCU_IP:-192.168.0.100}
+      HOMEMATIC_SUBSECTION: ${HOMEMATIC_SUBSECTION:-Homekit}
+      HOMEMATIC_LOCAL_PORT: ${HOMEMATIC_LOCAL_PORT:-9090}
+      HOMEMATIC_LOCAL_IP: ${HOMEMATIC_LOCAL_IP:-}
+      HOMEMATIC_ENABLE_HMIP: ${HOMEMATIC_ENABLE_HMIP:-true}
+      HOMEMATIC_ENABLE_WIRED: ${HOMEMATIC_ENABLE_WIRED:-false}
+      REGENERATE_HOMEBRIDGE_CONFIG: ${REGENERATE_HOMEBRIDGE_CONFIG:-0}
+    volumes:
+      - ./.docker/homebridge:/var/lib/homebridge
