@@ -13,7 +13,7 @@ git push gitlab master
 
 Each branch pipeline runs the test suite on Node.js 22, 24 and 26, audits the locked npm dependencies, and builds an installable `.tgz` with `npm pack`. The audit report includes all reported severities. High and critical findings block the build.
 
-When the branch pipeline passes, push a tag that matches the version in `package.json`. The tag pipeline repeats the checks and publishes its tarball to the GitLab project's npm registry using `CI_JOB_TOKEN`.
+When the branch pipeline passes, push a tag that matches the version in `package.json`. The tag pipeline repeats the checks and publishes its tarball to the GitLab project's npm registry using `CI_JOB_TOKEN`. After publication, the release job creates a GitLab release for that tag and links to the exact version in the Package Registry.
 
 ```sh
 version="$(node -p "require('./package.json').version")"
@@ -49,3 +49,7 @@ docker logs --since 2m homebridge
 ```
 
 Keep the tarball in the mounted directory so Homebridge can reinstall the file dependency after a container update. For a later release, download the new tarball and update the version in the commands. When replacing an existing installation of this plugin, reuse its `HomeMatic` platform entry in the Homebridge configuration. For a fresh installation, add the platform and set the CCU address and subsection as described in the README.
+
+## Update the private fork
+
+Homebridge Config UI X checks plugin versions at the public npm registry. Its built-in update button has no per-plugin registry setting, and npm configuration does not change the URL used by that check. Use the npm package link on the GitLab release to download the new tarball and repeat the installation from the container terminal. You can also run the commands in the Homebridge UI terminal if it is enabled and has access to the mounted directory. For this plugin, set **Update Preferences → Ignore Updates** in the Plugins screen if you want to hide notifications about the public package.
