@@ -8,6 +8,11 @@ const moment = require('moment')
 const epoch = moment('2001-01-01T00:00:00Z').unix()
 let eve
 
+function finiteOrZero (value) {
+  const numericValue = Number(value)
+  return Number.isFinite(numericValue) ? numericValue : 0
+}
+
 function HomeMaticHomeKitContactService (log, platform, id, name, type, adress, special, cfg, Service, Characteristic) {
   HomeMaticHomeKitContactService.super_.apply(this, arguments)
 }
@@ -35,7 +40,7 @@ HomeMaticHomeKitContactService.prototype.createDeviceService = function (Service
   this.lastOpen = this.getPersistentState('lastOpen', undefined)
   if ((this.lastOpen === undefined) && (this.loggingService !== undefined)) {
     // Set to now
-    this.lastOpen = moment().unix() - this.loggingService.getInitialTime()
+    this.lastOpen = finiteOrZero(moment().unix() - this.loggingService.getInitialTime())
     this.setPersistentState('lastOpen', this.lastOpen)
     this.log.debug('[Contact] No LastOpen - set it to just now')
   }
@@ -216,9 +221,9 @@ HomeMaticHomeKitContactService.prototype.createContactAccessory = function (Serv
   this.CharacteristicLastOpen = this.contact.getCharacteristic(eve.Characteristic.LastActivation)
     .on('get', function (callback) {
       that.log.debug('[Contact] getLastOpen will report %s', that.lastOpen)
-      callback(null, that.lastOpen)
+      callback(null, finiteOrZero(that.lastOpen))
     })
-  this.CharacteristicLastOpen.setValue(this.lastOpen)
+  this.CharacteristicLastOpen.setValue(finiteOrZero(this.lastOpen))
 
   this.CharacteristicTimesOpened = this.contact.getCharacteristic(eve.Characteristic.TimesOpened)
     .on('get', function (callback) {
@@ -345,7 +350,7 @@ HomeMaticHomeKitContactService.prototype.datapointEvent = function (dp, newValue
       this.timesOpened = this.timesOpened + 1
       if (this.loggingService !== undefined) {
         let firstLog = this.loggingService.getInitialTime()
-        this.lastOpen = moment().unix() - firstLog
+        this.lastOpen = finiteOrZero(moment().unix() - firstLog)
         this.CharacteristicLastOpen.updateValue(this.lastOpen, null)
         this.setPersistentState('lastOpen', this.lastOpen)
       }
