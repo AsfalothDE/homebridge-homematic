@@ -133,6 +133,10 @@ HomeMaticServiceClassLoader.prototype.loadChannelService = function (list, devic
         accessory.setReadOnly((access !== '255'))
       }
 
+      if (typeof accessory.initializeBatteryService === 'function') {
+        accessory.initializeBatteryService(channel.batteryDatapoints || [], Service, Characteristic)
+      }
+
       accessory.serviceClassName = serviceclass
       // Only add if there are more than 1 Service (number 1 is the informationService)
       // see https://github.com/thkl/homebridge-homematic/issues/234#issuecomment-375764819

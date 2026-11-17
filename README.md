@@ -148,6 +148,29 @@ Please setup HMIP by adding the following key to your homematic_config.json
 Find further information [here](https://github.com/thkl/homebridge-homematic/wiki/Garagentor).
 
 
+# Battery status
+
+Battery reporting is detected automatically from the CCU's device data, including
+maintenance channel 0 even when only the functional channel is selected for HomeKit.
+This applies to all mapped devices with supported battery datapoints, including
+radiator thermostats and window/door contacts. No additional configuration is needed.
+
+- `LOWBAT` and `LOW_BAT` are exposed as HomeKit's low battery status. The current
+  CCU state is loaded at startup and subsequent events update HomeKit, including
+  clearing the warning after replacing a battery.
+- A Battery service with an actual percentage is added for `BATTERY_LEVEL`,
+  `BATTERY_STATE`, `BATTERY_PERCENTAGE`, `BATTERY_PERCENT`, or `STATE_OF_CHARGE`
+  **only when the CCU reports the unit `%`**. Voltage readings such as
+  `BATTERY_STATE` in volts or `OPERATING_VOLTAGE` are not converted to percentages.
+- The device's battery warning takes precedence. For percentage-only devices, a
+  low battery warning is generated at 20% or less. No percentage is invented for
+  devices that provide only a warning.
+
+Restart Homebridge after updating so the device data and battery capabilities are
+fetched again. If the CCU is unavailable and Homebridge uses an older cached device
+list, newly detected capabilities become available after a restart with the CCU
+reachable. Display and automation options depend on the HomeKit app being used.
+
 # Troubleshooting
 
 If the Home app on your iOS device cannot connect to the Homebridge after entering the PIN (and just tells you "there was a problem"), this may be caused by too many devices being presented by the bridge. In this case, try to filter some unused devices, e.g. like this if you don't use the "virtual keys":

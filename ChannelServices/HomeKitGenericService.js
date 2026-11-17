@@ -320,23 +320,18 @@ HomeKitGenericService.prototype = {
     return result
   },
 
-  /**
-     * adds the low bat characteristic to the current service. this will also auto enable event listening for LOWBAT Events
-     * @param  {[type]} rootService    [description]
-     * @param  {[type]} Characteristic [description]
-     * @return {[type]}                [description]
-     */
-  addLowBatCharacteristic: function (rootService, Characteristic) {
-    var bat = rootService.getCharacteristic(Characteristic.StatusLowBattery)
+  initializeBatteryService: function (datapoints, Service, Characteristic) {
+    require('./HomeMaticBattery').initialize(this, datapoints, Service, Characteristic)
+  },
 
-    if (bat !== undefined) {
-      this.lowBatCharacteristic = bat
-    } else {
-      // not added by default -> create it
-      this.log.debug('[Generic] added LowBat to %s', this.name)
+  /**
+   * Adds a battery warning, also for device types where it is not predefined.
+   */
+  addLowBatCharacteristic: function (rootService, Characteristic) {
+    if (!rootService.characteristics.some(c => c.UUID === Characteristic.StatusLowBattery.UUID)) {
       rootService.addOptionalCharacteristic(Characteristic.StatusLowBattery)
-      this.lowBatCharacteristic = rootService.getCharacteristic(Characteristic.StatusLowBattery)
     }
+    this.lowBatCharacteristic = rootService.getCharacteristic(Characteristic.StatusLowBattery)
   },
 
   /**
@@ -654,6 +649,8 @@ HomeKitGenericService.prototype = {
   },
 
   event: function (channel, dp, newValue, optionalFunction) {
+    if (this.batteryEvent && this.batteryEvent(channel, dp, newValue)) return
+
     var that = this
     var targetChar
     var chnl
@@ -661,10 +658,10 @@ HomeKitGenericService.prototype = {
     if ((channel !== undefined) && (dp !== undefined)) {
       var tp = this.transformDatapoint(dp)
 
-      if (tp[1] === 'LOWBAT') {
+      if ((tp[1] === 'LOWBAT') || (tp[1] === 'LOW_BAT')) {
         that.lowBat = newValue
         if (that.lowBatCharacteristic !== undefined) {
-          that.lowBatCharacteristic.setValue(newValue)
+          that.lowBatCharacteristic.updateValue(newValue)
         }
       }
 
