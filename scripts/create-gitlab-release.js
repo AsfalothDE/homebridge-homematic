@@ -1,3 +1,4 @@
+const { readFileSync } = require('node:fs')
 const { name, version } = require('../package.json')
 
 const {
@@ -36,12 +37,17 @@ async function createRelease () {
     throw new Error(`Package Registry does not contain ${name}@${version}`)
   }
 
+  const changelog = readFileSync('CHANGELOG.md', 'utf8')
+  const section = changelog.split('\n## ').find(section => section.startsWith(`[${version}] - `))
+  const notes = section?.slice(section.indexOf('\n')).trim()
+  const installation = `See the [Docker installation guide](${projectUrl}/-/blob/${tag}/GITLAB.md).`
+
   const release = await request('/releases', {
     method: 'POST',
     body: JSON.stringify({
       tag_name: tag,
       name: `${name} ${version}`,
-      description: `Published \`${name}@${version}\` to the GitLab npm Package Registry. See the [Docker installation guide](${projectUrl}/-/blob/${tag}/GITLAB.md).`,
+      description: [notes, installation].filter(Boolean).join('\n\n'),
       assets: {
         links: [{
           name: `npm package ${name}@${version}`,

@@ -4,6 +4,8 @@ default:
 workflow:
   rules:
     - if: &release_tag '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TITLE =~ /^chore\(release\): [0-9]+\.[0-9]+\.[0-9]+$/'
+      when: never
     - if: '$CI_COMMIT_BRANCH'
 
 stages:
@@ -74,3 +76,18 @@ gitlab-release:
     - if: *release_tag
   script:
     - node scripts/create-gitlab-release.js
+
+automatic-release:
+  stage: release
+  image: node:24-bookworm
+  resource_group: npm-version
+  dependencies: []
+  variables:
+    GIT_DEPTH: "0"
+  environment:
+    name: release-versioning
+    action: prepare
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+  script:
+    - node scripts/automatic-release.js

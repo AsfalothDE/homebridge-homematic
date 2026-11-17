@@ -13,15 +13,13 @@ git push gitlab master
 
 Each branch pipeline runs the test suite on Node.js 22, 24 and 26, audits the locked npm dependencies, and builds an installable `.tgz` with `npm pack`. The audit report includes all reported severities. High and critical findings block the build.
 
-When the branch pipeline passes, push a tag that matches the version in `package.json`. The tag pipeline repeats the checks and publishes its tarball to the GitLab project's npm registry using `CI_JOB_TOKEN`. After publication, the release job creates a GitLab release for that tag and links to the exact version in the Package Registry.
+For automatic releases, create a GitLab project access token with the `write_repository` scope. Give its bot permission to push to the protected default branch and create release tags. Save the token as `GITLAB_RELEASE_TOKEN` under **Settings → CI/CD → Variables**, with **Protected**, **Masked and hidden**, and the environment scope `release-versioning`. Rotate it before it expires.
 
-```sh
-version="$(node -p "require('./package.json').version")"
-git tag -a "v$version" -m "Release $version"
-git push gitlab "refs/tags/v$version"
-```
+After the checks and build pass for a push to the default branch, the release job reads commits since the latest `vX.Y.Z` tag. A Conventional Commit with `fix:` raises the patch version, `feat:` raises the minor version, and `!` or a `BREAKING CHANGE:` footer raises the major version. The highest bump applies once per release. Commits such as `docs:` and `ci:` are included in the next changelog entry when a release is due.
 
-For later releases, update the version in both manifests with `npm version patch --no-git-tag-version`, commit and push the version change, then tag that commit.
+The default branch job updates both npm manifests and `CHANGELOG.md` and pushes the release commit and annotated tag in one Git operation. The new tag starts a separate pipeline that tests, audits and packs the tagged commit, publishes the tarball, and creates a GitLab release with the changelog notes and a link to the npm package. Publication and release creation use the tag pipeline's short-lived `CI_JOB_TOKEN`.
+
+If the tag pipeline fails, retry the failed job on that tag. You can also run a pipeline for an existing tag from **Build → Pipelines → New pipeline**, or push a manual tag that matches the version in both npm manifests.
 
 ## Install on the Synology
 
