@@ -1,6 +1,6 @@
 {
   "name": "homebridge-homematic",
-  "version": "0.2.226",
+  "version": "0.2.227",
   "description": "Homematic plugin for homebridge: https://github.com/nfarina/homebridge",
   "license": "ISC",
   "main": "index.js",
@@ -60,6 +60,7 @@
   "files": [
     "ChannelServices/",
     "README.md",
+    "GITLAB.md",
     "CHANGELOG.md",
     "HomeMaticServiceClassLoader.js",
     "HomeMaticRegaRequest.js",
@@ -84,10 +85,11 @@
       "before:release": "npx auto-changelog --commit-limit false https://raw.githubusercontent.com/thkl/homebridge-homematic/master/changelog-template.hbs"
     },
     "git": {
+      "push": false,
       "changelog": "npx auto-changelog --stdout --commit-limit false --unreleased --template https://raw.githubusercontent.com/thkl/homebridge-homematic/master/changelog-template.hbs"
     },
     "npm": {
-      "publish": true
+      "publish": false
     }
   },
   "overrides": {

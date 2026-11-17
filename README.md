@@ -22,7 +22,7 @@ ProgramStarter, SmokeDetector, Thermostats ....
 # Installation
 0. Make sure that you use Node.js >= 22.22.2 (22.x), >= 24.15.0 (24.x) or 26.x and Homebridge >= 2.0.0.
 1. Install homebridge using: npm install -g homebridge
-2. Install this plugin using: npm install -g homebridge-homematic
+2. Install this fork from the [GitLab npm registry](GITLAB.md).
 3. Update your configuration file. See the sample below.
 
 # Configuration

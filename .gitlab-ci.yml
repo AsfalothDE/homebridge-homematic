@@ -1,0 +1,65 @@
+default:
+  image: node:24-bookworm-slim
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+    - if: '$CI_COMMIT_BRANCH'
+
+stages:
+  - check
+  - build
+  - publish
+
+test:
+  stage: check
+  image: node:${NODE_MAJOR}-bookworm-slim
+  parallel:
+    matrix:
+      - NODE_MAJOR: ["22", "24", "26"]
+  script:
+    - npm ci --no-audit
+    - npm test -- --exit
+
+audit:
+  stage: check
+  script:
+    - npm audit --registry=https://registry.npmjs.org/ --audit-level=high --json > npm-audit.json
+  artifacts:
+    when: always
+    paths:
+      - npm-audit.json
+    expire_in: 1 week
+
+package:
+  stage: build
+  dependencies: []
+  script:
+    - |
+      version="$(node -p "require('./package.json').version")"
+      if [ -n "${CI_COMMIT_TAG:-}" ] && [ "$CI_COMMIT_TAG" != "v$version" ]; then
+        printf 'Expected tag v%s, got %s\n' "$version" "$CI_COMMIT_TAG" >&2
+        exit 1
+      fi
+    - mkdir -p dist
+    - npm pack --pack-destination dist
+  artifacts:
+    paths:
+      - dist/*.tgz
+    expire_in: 1 week
+
+publish:
+  stage: publish
+  needs:
+    - job: package
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+  script:
+    - |
+      registry="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/npm/"
+      NPM_CONFIG_USERCONFIG="$(mktemp)"
+      export NPM_CONFIG_USERCONFIG
+      trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+      printf '//%s:_authToken=%s\n' "${registry#*://}" "$CI_JOB_TOKEN" > "$NPM_CONFIG_USERCONFIG"
+      npm publish "./dist/homebridge-homematic-${CI_COMMIT_TAG#v}.tgz" --registry="$registry"
