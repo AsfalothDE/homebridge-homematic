@@ -2,6 +2,19 @@
 
 Historical entries summarize the commits reachable between successive Git tags. Version labels and dates follow the tags, including older labels that predate the fork's release convention.
 
+## [0.2.228] - 2026-11-17
+
+### Fixes
+
+- **release:** authenticate before GitLab push discovery ([`f102fc1`](https://gitlab.silviaulenberg.de/s.ulenberg/homebridge-homematic/-/commit/f102fc1c25fe64ec20cbcb9dd89ec9890496c5cf))
+- **rpc:** release the shutdown event server fix ([`f382d48`](https://gitlab.silviaulenberg.de/s.ulenberg/homebridge-homematic/-/commit/f382d48b05d73d4fbd2ee0c0dbcc4b52748c2891))
+
+### Other changes
+
+- **release:** version conventional commits and push release tags ([`ed06eb9`](https://gitlab.silviaulenberg.de/s.ulenberg/homebridge-homematic/-/commit/ed06eb9166416a359da20fb0ab2dbeec62fa95dd))
+- Fix RPC shutdown event server unregistration ([`8b73669`](https://gitlab.silviaulenberg.de/s.ulenberg/homebridge-homematic/-/commit/8b7366987de22f35bf96669a9eb5f7d34b0235cf))
+- Create GitLab releases after npm publish ([`3e46c6c`](https://gitlab.silviaulenberg.de/s.ulenberg/homebridge-homematic/-/commit/3e46c6c3b9cee2a91715d4958ed4207d1aece713))
+
 ## [0.2.227] - 2026-11-17
 
 - Added Homebridge 2 compatibility and support for Node.js 22, 24 and 26.
