@@ -21,10 +21,62 @@ var isInTest = typeof global.it === 'function'
 
 module.exports = function (api) {
   _homebridge = api
+  applyLegacyHapConstants(api)
   uuid = api.hap.uuid
   Service = api.hap.Service
   Characteristic = api.hap.Characteristic
   api.registerPlatform(PLUGIN_NAME, PLATFORM_NAME, HomeMaticPlatform)
+}
+
+function applyLegacyHapConstants (api) {
+  const Characteristic = api.hap.Characteristic
+  let homebridgeExports = {}
+
+  try {
+    homebridgeExports = require('homebridge')
+  } catch (e) {
+    homebridgeExports = {}
+  }
+
+  const formats = homebridgeExports.Formats || {
+    BOOL: 'bool',
+    INT: 'int',
+    FLOAT: 'float',
+    STRING: 'string',
+    UINT8: 'uint8',
+    UINT16: 'uint16',
+    UINT32: 'uint32',
+    UINT64: 'uint64',
+    DATA: 'data',
+    TLV8: 'tlv8'
+  }
+
+  const perms = homebridgeExports.Perms || {
+    PAIRED_READ: 'pr',
+    PAIRED_WRITE: 'pw',
+    NOTIFY: 'ev',
+    EVENTS: 'ev',
+    ADDITIONAL_AUTHORIZATION: 'aa',
+    TIMED_WRITE: 'tw',
+    HIDDEN: 'hd',
+    WRITE_RESPONSE: 'wr'
+  }
+
+  const units = homebridgeExports.Units || {
+    CELSIUS: 'celsius',
+    PERCENTAGE: 'percentage',
+    ARC_DEGREE: 'arcdegrees',
+    LUX: 'lux',
+    SECONDS: 'seconds'
+  }
+
+  Characteristic.Formats = Characteristic.Formats || formats
+  Characteristic.Formats.INTEGER = Characteristic.Formats.INTEGER || Characteristic.Formats.INT
+  Characteristic.Formats.UInt16 = Characteristic.Formats.UInt16 || Characteristic.Formats.UINT16
+  Characteristic.Perms = Characteristic.Perms || perms
+  Characteristic.Perms.READ = Characteristic.Perms.READ || Characteristic.Perms.PAIRED_READ
+  Characteristic.Perms.WRITE = Characteristic.Perms.WRITE || Characteristic.Perms.PAIRED_WRITE
+  Characteristic.Units = Characteristic.Units || units
 }
 
 function getStoragePath (homebridge) {
