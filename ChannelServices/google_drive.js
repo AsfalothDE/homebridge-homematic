@@ -1,9 +1,8 @@
 var debug = require('debug')('CameraDrive')
 var fs = require('fs')
 var readline = require('readline')
-var Google = require('googleapis')
-var GoogleAuth = require('google-auth-library')
-var url = require('url')
+var Google = require('googleapis').google
+var OAuth2Client = require('google-auth-library').OAuth2Client
 
 module.exports = {
   drive: drive
@@ -40,7 +39,7 @@ drive.prototype.storePicture = function (prefix, picture) {
   if (auth) {
     getPictureFolder(function (err, folder) {
       debug('upload', err)
-      uploadPicture(folder, prefix, picture)
+      if (!err) uploadPicture(folder, prefix, picture)
     })
   }
 }
@@ -56,8 +55,8 @@ function getPictureFolder (cb) {
     if (err) {
       cb(err)
     } else {
-      if (res.files.length > 0) {
-        res.files.forEach(function (file) {
+      if (res.data.files.length > 0) {
+        res.data.files.forEach(function (file) {
           debug('Found Folder: ', file.name, file.id)
           cb(null, file.id)
         })
@@ -73,10 +72,10 @@ function getPictureFolder (cb) {
         }, function (err, file) {
           if (err) {
             // Handle error
-            console.log(err)
+            cb(err)
           } else {
-            debug('Created Folder', file.id)
-            cb(null, file.id)
+            debug('Created Folder', file.data.id)
+            cb(null, file.data.id)
           }
         })
       }
@@ -87,7 +86,6 @@ function getPictureFolder (cb) {
 function uploadPicture (folder, prefix, picture) {
   var drive = Google.drive('v3')
   var d = new Date()
-  var parsedUrl = url.parse(prefix.substr(prefix.search('http')), true, true)
   var name = prefix.replace(/ /g, '_') + '_' + d.toLocaleString().replace(/ /g, '_').replace(/,/g, '') + '.jpeg'
 
   debug('upload picture', folder, name)
@@ -111,7 +109,7 @@ function uploadPicture (folder, prefix, picture) {
       // Handle error
       console.log(err)
     } else {
-      debug('File Id: ', file.id)
+      debug('File Id: ', file.data.id)
     }
   })
 }
@@ -129,15 +127,14 @@ function authorize (credentials, callback) {
   var clientSecret = credentials.installed.client_secret
   var clientId = credentials.installed.client_id
   var redirectUrl = credentials.installed.redirect_uris[0]
-  var auth = new GoogleAuth()
-  var oauth2Client = new auth.OAuth2(clientId, clientSecret, redirectUrl)
+  var oauth2Client = new OAuth2Client(clientId, clientSecret, redirectUrl)
 
   // Check if we have previously stored a token.
   fs.readFile(TOKEN_PATH, function (err, token) {
     if (err) {
       getNewToken(oauth2Client, callback)
     } else {
-      oauth2Client.credentials = JSON.parse(token)
+      oauth2Client.setCredentials(JSON.parse(token))
       callback(oauth2Client)
     }
   })
@@ -168,7 +165,7 @@ function getNewToken (oauth2Client, callback) {
         console.log('Error while trying to retrieve access token', err)
         return
       }
-      oauth2Client.credentials = token
+      oauth2Client.setCredentials(token)
       storeToken(token)
       callback(oauth2Client)
     })
@@ -188,7 +185,7 @@ function storeToken (token) {
       throw err
     }
   }
-  fs.writeFile(TOKEN_PATH, JSON.stringify(token))
+  fs.writeFileSync(TOKEN_PATH, JSON.stringify(token), { mode: 0o600 })
   console.log('Token stored to ' + TOKEN_PATH)
 }
 
@@ -208,7 +205,7 @@ function listFiles (auth) {
       console.log('The API returned an error: ' + err)
       return
     }
-    var files = response.files
+    var files = response.data.files
     if (files.length === 0) {
       debug('No files found.')
     } else {
@@ -235,12 +232,12 @@ function uploadFile (auth) {
       if (err) {
         callback(err)
       } else {
-        res.files.forEach(function (file) {
+        res.data.files.forEach(function (file) {
           debug('Found file: ', file.name, file.id)
         })
-        if (res.nextPageToken) {
-          debug('Page token', res.nextPageToken)
-          pageFn(res.nextPageToken, pageFn, callback)
+        if (res.data.nextPageToken) {
+          debug('Page token', res.data.nextPageToken)
+          pageFn(res.data.nextPageToken, pageFn, callback)
         } else {
           callback()
         }
@@ -269,11 +266,11 @@ function uploadFile (auth) {
       // Handle error
       console.log(err)
     } else {
-      debug('Folder Id: ', file.id)
+      debug('Folder Id: ', file.data.id)
 
       var fileMetadata = {
         'name': 'photo.jpg',
-        parents: [file.id]
+        parents: [file.data.id]
       }
       var media = {
         mimeType: 'image/jpeg',
@@ -290,7 +287,7 @@ function uploadFile (auth) {
           // Handle error
           console.log(err)
         } else {
-          debug('File Id: ', file.id)
+          debug('File Id: ', file.data.id)
         }
       })
     }

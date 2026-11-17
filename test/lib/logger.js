@@ -1,6 +1,6 @@
 'use strict'
 
-var chalk = require('chalk')
+var chalk = require('chalk').default
 var util = require('util')
 
 module.exports = {
