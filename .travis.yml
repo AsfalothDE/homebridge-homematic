@@ -1,8 +1,13 @@
 language: node_js
 node_js:
-- 10.1.0
+- '22'
+- '24'
+- '26'
 cache:
   directories:
   - node_modules
 install:
 - npm install
+script:
+# Some service tests leave timers running after completion.
+- npm test -- --exit
