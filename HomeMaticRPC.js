@@ -309,10 +309,11 @@ HomeMaticRPC.prototype.ccuWatchDog = function () {
 }
 
 HomeMaticRPC.prototype.stop = function () {
+  var that = this
   this.log.info('[RPC] Removing Event Server for Interface %s', this.interface)
   this.client.methodCall('init', ['xmlrpc_bin://' + this.localIP + ':' + this.listeningPort], function (error, value) {
     if (error !== undefined) {
-      this.log.error('[RPC] Error while removing eventserver %s', error)
+      that.log.error('[RPC] Error while removing eventserver %s', error)
     }
   })
 }
