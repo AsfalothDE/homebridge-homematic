@@ -114,14 +114,18 @@ function main () {
   if (!tag) return
 
   const tagRef = `refs/tags/${tag}`
-  // The runner's origin uses CI_JOB_TOKEN, whose pushes do not start tag pipelines.
-  const credentialHelper = '!f() { if [ "$1" = get ]; then printf "username=oauth2\\npassword=%s\\n" "$GITLAB_RELEASE_TOKEN"; fi; }; f'
+  // This GitLab rejects anonymous push discovery without a credential challenge.
+  const authorization = Buffer.from(`oauth2:${process.env.GITLAB_RELEASE_TOKEN}`).toString('base64')
   run('git', [
-    '-c', 'credential.helper=',
-    '-c', `credential.helper=${credentialHelper}`,
+    '-c', 'http.extraHeader=',
+    '--config-env=http.extraHeader=GITLAB_RELEASE_AUTHORIZATION',
     '-c', 'http.followRedirects=false',
     'push', '--atomic', `${projectUrl}.git`, `HEAD:${branchRef}`, `${tagRef}:${tagRef}`
-  ], { ...process.env, GIT_TERMINAL_PROMPT: '0' })
+  ], {
+    ...process.env,
+    GIT_TERMINAL_PROMPT: '0',
+    GITLAB_RELEASE_AUTHORIZATION: `Authorization: Basic ${authorization}`
+  })
 }
 
 try {
