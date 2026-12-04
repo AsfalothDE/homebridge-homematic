@@ -11,52 +11,50 @@ function HomeMaticRegaRequest (log, ccuip) {
 HomeMaticRegaRequest.prototype = {
 
   script: function (script, callback) {
-    var that = this
-
-    // this.log.debug("RegaScript %s",script);
-
-    var ls = script
-
-    var postOptions = {
+    const postOptions = {
       host: this.ccuIP,
       port: '8181',
       path: '/tclrega.exe',
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
-        'Content-Length': script.length
+        'Content-Length': Buffer.byteLength(script)
       }
     }
 
-    var postReq = http.request(postOptions, function (res) {
-      var data = ''
+    let completed = false
+    const complete = (data, error) => {
+      if (completed) return
+      completed = true
+      clearTimeout(timer)
+      if (error) {
+        this.log.error('[ReGa] Request to %s failed: %s', this.ccuIP, error.message)
+      }
+      callback(data)
+    }
+
+    const postReq = http.request(postOptions, res => {
+      let data = ''
       res.setEncoding('binary')
 
-      res.on('data', function (chunk) {
-        data += chunk.toString()
+      res.on('data', chunk => {
+        data += chunk
       })
 
-      res.on('end', function () {
-        var pos = data.lastIndexOf('<xml><exec>')
-        var response = (data.substring(0, pos))
-        callback(response)
+      res.on('error', error => complete(undefined, error))
+      res.on('end', () => {
+        const pos = data.lastIndexOf('<xml><exec>')
+        complete(data.substring(0, pos))
       })
     })
 
-    postReq.on('error', function (e) {
-      that.log.error('Error ' + e + 'while executing rega script ' + ls)
-      callback(undefined)
-    })
-
-    postReq.on('timeout', function (e) {
-      that.log.error('timeout while executing rega script')
+    postReq.on('error', error => complete(undefined, error))
+    const timer = setTimeout(() => {
       postReq.destroy()
-    })
+      complete(undefined, new Error('timeout after ' + this.timeout + ' seconds'))
+    }, this.timeout * 1000)
 
-    postReq.setTimeout(this.timeout * 1000)
-
-    postReq.write(script)
-    postReq.end()
+    postReq.end(script)
   },
 
   getValue: function (channel, datapoint, callback) {

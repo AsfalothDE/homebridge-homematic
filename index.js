@@ -12,6 +12,7 @@ const batteryDiscoveryScript = require('./ChannelServices/HomeMaticBattery').dis
 // const inherits = require('util').inherits
 const path = require('path')
 const fs = require('fs')
+const { randomUUID } = require('crypto')
 var uuid
 // var localCache
 let Service, Characteristic
@@ -265,7 +266,6 @@ HomeMaticPlatform.prototype.migrateConfig = function () {
 }
 
 HomeMaticPlatform.prototype.accessories = function (callback) {
-  let that = this
   this.foundAccessories = []
 
   if ((this.subsection === undefined) || (this.subsection === '')) {
@@ -279,8 +279,8 @@ HomeMaticPlatform.prototype.accessories = function (callback) {
   serviceclassLoader.localPath = this.localPath
   serviceclassLoader.init(this.config.services)
 
-  var json
   if (isInTest) {
+    let json
     try {
       json = JSON.parse(this.config.testdata)
     } catch (e) {
@@ -288,69 +288,143 @@ HomeMaticPlatform.prototype.accessories = function (callback) {
       this.log.error('[Core] Error (%s) while loading test data %s', e, this.config.testdata)
     }
     this.buildaccesories(json, callback, internalconfig, serviceclassLoader)
-  } else {
-    let script = 'string sDeviceId;string sChannelId;boolean df = true;Write(\'{"devices":[\');foreach(sDeviceId, root.Devices().EnumIDs()){object oDevice = dom.GetObject(sDeviceId);if(oDevice){var oInterface = dom.GetObject(oDevice.Interface());if(df) {df = false;} else { Write(\',\');}Write(\'{\');Write(\'"id": "\' # sDeviceId # \'",\');Write(\'"name": "\' # oDevice.Name() # \'",\');Write(\'"address": "\' # oDevice.Address() # \'",\');Write(\'"type": "\' # oDevice.HssType() # \'",\');Write(\'"channels": [\');boolean bcf = true;foreach(sChannelId, oDevice.Channels().EnumIDs()){object oChannel = dom.GetObject(sChannelId);if(bcf) {bcf = false;} else {Write(\',\');}Write(\'{\');Write(\'"cId": \' # sChannelId # \',\');Write(\'"name": "\' # oChannel.Name() # \'",\');if(oInterface){Write(\'"intf": "\' # oInterface.Name() # \'",\');Write(\'"address": "\' # oInterface.Name() #\'.\' # oChannel.Address() # \'",\');}Write(\'"type": "\' # oChannel.HssType() # \'",\');Write(\'"access": "\' # oChannel.UserAccessRights(iulOtherThanAdmin)# \'"\');' + batteryDiscoveryScript + 'Write(\'}\');}Write(\']}\');}}Write(\']\');'
+    return
+  }
 
-    script += 'var s = dom.GetObject("'
-    script += this.subsection
-    script += '");string cid;boolean sdf = true;if (s) {Write(\',"subsection":[\');foreach(cid, s.EnumUsedIDs()){ '
-    script += ' if(sdf) {sdf = false;}'
-    script += ' else { Write(\',\');}Write(cid);}Write(\']\');}'
+  this.fetchDeviceData(json => {
+    this.buildaccesories(json, callback, internalconfig, serviceclassLoader)
+    this.checkUpdate()
+  })
+}
 
-    script += 'Write(\'}\');'
-
-    var regarequest = this.createRegaRequest()
-    this.log.debug('[Core] Local cache is set to %s', this.localCache)
-    regarequest.timeout = this.config.ccufetchtimeout || 120
-    regarequest.script(script, data => {
-      if (data !== undefined) {
-        try {
-          that.log.debug('[Core] CCU response on device query are %s bytes', data.length)
-          // Read Json
-          json = JSON.parse(data)
-          if ((json !== undefined) && (json.devices !== undefined)) {
-            // Seems to be valid json
-            if (that.localCache !== undefined) {
-              fs.writeFile(that.localCache, data, err => {
-                if (err) {
-                  that.log.warn('[Core] Cannot cache ccu data ', err)
-                }
-                that.log.info('[Core] will cache ccu response to %s', that.localCache)
-              })
-            } else {
-              that.log.warn('[Core] Cannot cache ccu data local cache was not set')
+function deviceQuery (subsection) {
+  // Select devices by their subsection channels, then read all their channels
+  // so battery datapoints on maintenance channel 0 are available.
+  return `
+    object oSection = dom.GetObject(${JSON.stringify(subsection)});
+    boolean allDevices = true;
+    string selectedDevices = "|";
+    string channelId;
+    string deviceId;
+    Write('{');
+    if (oSection) {
+      allDevices = false;
+      Write('"subsection":[');
+      boolean firstSectionChannel = true;
+      foreach (channelId, oSection.EnumUsedIDs()) {
+        if (firstSectionChannel) { firstSectionChannel = false; } else { Write(','); }
+        Write(channelId);
+        object oSelectedChannel = dom.GetObject(channelId);
+        if (oSelectedChannel) {
+          if (oSelectedChannel.IsTypeOf(OT_CHANNEL)) {
+            string selectedDevice = oSelectedChannel.Device();
+            if (selectedDevices.Find("|" # selectedDevice # "|") < 0) {
+              selectedDevices = selectedDevices # selectedDevice # "|";
             }
           }
-        } catch (e) {
-          that.log.warn('[Core] Unable to parse live ccu data. Will try cache if there is one. If you want to know what, start homebridge in debug mode -> DEBUG=* homebridge -D')
-          that.log.debug('[Core] JSON Error %s for Data %s', e, data)
         }
       }
+      Write('],');
+    }
 
-      // Check if we got valid json from ccu
-      if ((json === undefined) && (that.localCache !== undefined)) {
-        // Try to load Data
-        that.log.info('[Core] ok local cache is set to %s', that.localCache)
-        try {
-          fs.accessSync(that.localCache, fs.F_OK)
-          // Try to load Data
-          data = fs.readFileSync(that.localCache).toString()
-          if (data !== undefined) {
-            try {
-              json = JSON.parse(data)
-              that.log.info('[Core] loaded ccu data from local cache ... WARNING: your mileage may vary')
-            } catch (e) {
-              that.log.warn('[Core] Unable to parse cached ccu data. giving up')
+    Write('"devices":[');
+    boolean firstDevice = true;
+    foreach (deviceId, root.Devices().EnumIDs()) {
+      if (allDevices || (selectedDevices.Find("|" # deviceId # "|") >= 0)) {
+        object oDevice = dom.GetObject(deviceId);
+        if (oDevice) {
+          object oInterface = dom.GetObject(oDevice.Interface());
+          if (firstDevice) { firstDevice = false; } else { Write(','); }
+          Write('{');
+          Write('"id": "' # deviceId # '",');
+          Write('"name": "' # oDevice.Name() # '",');
+          Write('"address": "' # oDevice.Address() # '",');
+          Write('"type": "' # oDevice.HssType() # '",');
+          Write('"channels": [');
+          boolean firstChannel = true;
+          foreach (channelId, oDevice.Channels().EnumIDs()) {
+            object oChannel = dom.GetObject(channelId);
+            if (oChannel) {
+              if (firstChannel) { firstChannel = false; } else { Write(','); }
+              Write('{');
+              Write('"cId": ' # channelId # ',');
+              Write('"name": "' # oChannel.Name() # '",');
+              if (oInterface) {
+                Write('"intf": "' # oInterface.Name() # '",');
+                Write('"address": "' # oInterface.Name() # '.' # oChannel.Address() # '",');
+              }
+              Write('"type": "' # oChannel.HssType() # '",');
+              Write('"access": "' # oChannel.UserAccessRights(iulOtherThanAdmin) # '"');
+              if (oInterface) { ${batteryDiscoveryScript} }
+              Write('}');
             }
           }
-        } catch (e) {
-          that.log.warn('[Core] Unable to load cached ccu data. giving up')
+          Write(']}');
         }
-      } // End json is not here but try local cache
-      this.buildaccesories(json, callback, internalconfig, serviceclassLoader)
-      this.checkUpdate()
-    })
+      }
+    }
+    Write(']}');`
+}
+
+function parseDeviceData (data) {
+  const json = JSON.parse(data)
+  if (!json || !Array.isArray(json.devices) || (json.subsection !== undefined && !Array.isArray(json.subsection))) {
+    throw new Error('Invalid CCU device list')
   }
+  return json
+}
+
+HomeMaticPlatform.prototype.fetchDeviceData = function (callback) {
+  let cached
+  if (this.localCache !== undefined) {
+    try {
+      cached = parseDeviceData(fs.readFileSync(this.localCache, 'utf8'))
+    } catch (error) {
+      this.log.debug('[Core] Cannot read CCU device cache: %s', error.message)
+    }
+  }
+
+  const request = this.createRegaRequest()
+  request.timeout = this.config.ccufetchtimeout || (cached ? 15 : 120)
+  request.script(deviceQuery(this.subsection), data => {
+    let live
+    if (data !== undefined) {
+      try {
+        live = parseDeviceData(data)
+      } catch (error) {
+        this.log.warn('[Core] Invalid response to CCU device query: %s', error.message)
+      }
+    }
+
+    if (live) {
+      if (this.localCache !== undefined) {
+        this.cacheDeviceData(data)
+      }
+      return callback(live)
+    }
+
+    if (cached) {
+      this.log.warn('[Core] Using cached CCU device data from %s', this.localCache)
+    } else {
+      this.log.warn('[Core] CCU device data unavailable and no readable cache found')
+    }
+    callback(cached)
+  })
+}
+
+HomeMaticPlatform.prototype.cacheDeviceData = function (data) {
+  const cachePath = this.localCache
+  const temporaryPath = cachePath + '.' + randomUUID() + '.tmp'
+  return fs.promises.writeFile(temporaryPath, data)
+    .then(() => fs.promises.rename(temporaryPath, cachePath))
+    .catch(async error => {
+      this.log.warn('[Core] Cannot write CCU device cache: %s', error.message)
+      try {
+        await fs.promises.rm(temporaryPath, { force: true })
+      } catch (error) {
+        this.log.debug('[Core] Cannot remove temporary CCU device cache: %s', error.message)
+      }
+    })
 }
 
 HomeMaticPlatform.prototype.checkUpdate = function () {

@@ -5,12 +5,20 @@ const percentageNames = ['BATTERY_LEVEL', 'BATTERY_STATE', 'BATTERY_PERCENTAGE',
 
 // Runs inside the device query, with oChannel pointing to each channel, including
 // maintenance channels. Value() reads the CCU state without waking the device.
-const discoveryScript = 'Write(\',"battery":[\');boolean batteryFirst = true;' + lowBatteryNames.concat(percentageNames).map(name => {
-  const condition = lowBatteryNames.indexOf(name) !== -1 ? 'true' : 'oBatteryDP.ValueUnit() == "%"'
-  return `object oBatteryDP = oChannel.DPByHssDP("${name}");if (oBatteryDP) {if (${condition}) {` +
-    'if (batteryFirst) {batteryFirst = false;} else {Write(\',\');}' +
-    `Write('{"datapoint":"${name}","unit":"${lowBatteryNames.indexOf(name) !== -1 ? '' : '%'}","value":"' # oBatteryDP.Value() # '"}');}}`
-}).join('') + 'Write(\']\');'
+const discoveryScript = [
+  'Write(\',"battery":[\');',
+  'boolean batteryFirst = true;',
+  'object oBatteryDP;',
+  ...lowBatteryNames.concat(percentageNames).map(name => {
+    const unit = percentageNames.includes(name) ? '%' : ''
+    const writeDatapoint = `
+      if (batteryFirst) { batteryFirst = false; } else { Write(','); }
+      Write('{"datapoint":"${name}","unit":"${unit}","value":"' # oBatteryDP.Value() # '"}');`
+    const writeIfSupported = unit ? `if (oBatteryDP.ValueUnit() == "%") { ${writeDatapoint} }` : writeDatapoint
+    return `oBatteryDP = oChannel.DPByHssDP("${name}"); if (oBatteryDP) { ${writeIfSupported} }`
+  }),
+  'Write(\']\');'
+].join('\n')
 
 function lowBatteryValue (value) {
   if (value === true || value === 1 || value === 'true' || value === '1') return 1

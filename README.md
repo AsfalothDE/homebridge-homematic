@@ -173,6 +173,11 @@ reachable. Display and automation options depend on the HomeKit app being used.
 
 # Troubleshooting
 
+When a cached device list is available, the plugin waits up to 15 seconds for
+the CCU device query before starting with the cached list. Without a readable
+cache, the default is 120 seconds. Set `ccufetchtimeout` in your Homematic
+configuration to override the wait time in seconds.
+
 If the Home app on your iOS device cannot connect to the Homebridge after entering the PIN (and just tells you "there was a problem"), this may be caused by too many devices being presented by the bridge. In this case, try to filter some unused devices, e.g. like this if you don't use the "virtual keys":
 
 ```
